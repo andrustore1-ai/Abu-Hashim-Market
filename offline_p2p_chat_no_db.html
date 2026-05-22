@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>محادثة جوالين بدون إنترنت</title>
+  <style>
+    *{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+    body{margin:0;min-height:100vh;background:linear-gradient(135deg,#020617,#064e3b);color:#fff;display:flex;align-items:center;justify-content:center;padding:14px}
+    .app{width:100%;max-width:470px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:24px;overflow:hidden;box-shadow:0 20px 70px rgba(0,0,0,.4)}
+    .head{padding:18px;text-align:center;background:rgba(0,0,0,.28)}
+    .head h1{margin:0;font-size:20px}.head p{margin:8px 0 0;color:#d1fae5;font-size:13px;line-height:1.7}
+    .section{padding:17px}.card{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.15);border-radius:18px;padding:14px;margin-bottom:13px}
+    .note{font-size:13px;line-height:1.8;color:#e5e7eb;margin:0 0 12px}.warn{color:#fde68a}.ok{color:#86efac}
+    button{width:100%;border:0;border-radius:14px;padding:13px 14px;margin-top:10px;background:#22c55e;color:#052e16;font-weight:900;font-size:15px;cursor:pointer}
+    button.blue{background:#38bdf8;color:#082f49}button.red{background:#fb7185;color:#4c0519}button.gray{background:#e5e7eb;color:#111827}
+    .hidden{display:none!important}
+    textarea,input{width:100%;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:white;border-radius:14px;padding:12px;outline:0;font-size:13px;direction:ltr;text-align:left}
+    textarea{height:112px;resize:vertical;word-break:break-all}.small{font-size:12px;color:#cbd5e1;line-height:1.7;margin-top:8px}
+    .qrbox{background:#fff;padding:12px;border-radius:16px;margin:12px auto;width:fit-content;max-width:100%;overflow:auto}
+    video{width:100%;border-radius:16px;background:#111827;margin-top:10px}.status{text-align:center;padding:9px 12px;font-size:12px;background:rgba(0,0,0,.25);color:#d1fae5}
+    .chat{height:430px;display:flex;flex-direction:column}.msgs{flex:1;overflow:auto;padding:14px;background:rgba(0,0,0,.22)}
+    .msg{max-width:78%;padding:10px 12px;border-radius:15px;margin-bottom:10px;line-height:1.55;font-size:14px;word-break:break-word}.me{margin-right:auto;background:#22c55e;color:#052e16;border-bottom-left-radius:4px}.other{margin-left:auto;background:rgba(255,255,255,.18);border-bottom-right-radius:4px}.meta{display:block;font-size:10px;opacity:.7;margin-top:4px;direction:ltr}
+    .sendrow{display:flex;gap:8px;padding:12px;background:rgba(0,0,0,.3)}.sendrow input{direction:rtl;text-align:right}.sendrow button{width:78px;margin:0}
+    ol{font-size:13px;line-height:1.9;color:#e5e7eb;padding-right:18px;margin:0}
+    .fakeqr{direction:ltr;text-align:center;color:#000;background:#fff;border-radius:12px;padding:12px;font-size:10px;line-height:1.1;white-space:pre;font-family:monospace}
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="head">
+    <h1>ربط جوالين بدون إنترنت</h1>
+    <p>بدون Firebase وبدون قاعدة بيانات. الاتصال مباشر WebRTC عبر شبكة محلية أو نقطة اتصال.</p>
+  </div>
+
+  <div id="home" class="section">
+    <div class="card">
+      <p class="note warn">لازم الجهازان يكونان على نفس Wi‑Fi أو واحد فاتح Hotspot والثاني متصل به. بدون أي شبكة بينهما لا يمكن إرسال رسائل.</p>
+      <ol>
+        <li>الجوال الأول: إنشاء ربط.</li>
+        <li>الجوال الثاني: الصق كود الربط أو امسحه إذا الكاميرا مدعومة.</li>
+        <li>الجوال الثاني يعطيك كود جواب.</li>
+        <li>الجوال الأول يستخدم كود الجواب.</li>
+        <li>تبدأ المحادثة مباشرة.</li>
+      </ol>
+      <button onclick="startHost()">إنشاء ربط من هذا الجوال</button>
+      <button class="blue" onclick="show('guest')">دخول من جوال آخر</button>
+    </div>
+  </div>
+
+  <div id="host" class="section hidden">
+    <div class="card">
+      <p class="note">انسخ كود الربط وأرسله للجوال الثاني بأي طريقة محلية، أو اعرضه كرمز بصري.</p>
+      <div id="offerQr" class="qrbox"></div>
+      <textarea id="offerText" readonly></textarea>
+      <button class="gray" onclick="copyText('offerText')">نسخ كود الربط</button>
+      <button class="blue" onclick="show('hostAnswer')">إدخال كود الجواب</button>
+      <button class="red" onclick="resetAll()">إلغاء</button>
+    </div>
+  </div>
+
+  <div id="guest" class="section hidden">
+    <div class="card">
+      <p class="note">الصق كود الربط من الجوال الأول هنا.</p>
+      <textarea id="manualOffer" placeholder="الصق كود الربط هنا"></textarea>
+      <button onclick="useManualOffer()">إنشاء كود الجواب</button>
+      <button class="red" onclick="resetAll()">رجوع</button>
+      <p class="small">هذه النسخة أوفلاين بالكامل. الاعتماد الأساسي على النسخ واللصق لأن كود WebRTC طويل وقد لا يناسب QR في كل الأجهزة.</p>
+    </div>
+  </div>
+
+  <div id="answer" class="section hidden">
+    <div class="card">
+      <p class="note ok">انسخ كود الجواب وضعه في الجوال الأول.</p>
+      <div id="answerQr" class="qrbox"></div>
+      <textarea id="answerText" readonly></textarea>
+      <button class="gray" onclick="copyText('answerText')">نسخ كود الجواب</button>
+      <button class="red" onclick="resetAll()">إلغاء</button>
+    </div>
+  </div>
+
+  <div id="hostAnswer" class="section hidden">
+    <div class="card">
+      <p class="note">الصق كود الجواب من الجوال الثاني.</p>
+      <textarea id="manualAnswer" placeholder="الصق كود الجواب هنا"></textarea>
+      <button onclick="useManualAnswer()">بدء الاتصال</button>
+      <button class="red" onclick="resetAll()">إلغاء</button>
+    </div>
+  </div>
+
+  <div id="chatScreen" class="hidden">
+    <div class="status" id="status">جاري الاتصال...</div>
+    <div class="chat">
+      <div id="msgs" class="msgs"></div>
+      <div class="sendrow">
+        <input id="msgInput" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter')sendMsg()">
+        <button onclick="sendMsg()">إرسال</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*
+  نسخة أوفلاين حقيقية:
+  - لا قاعدة بيانات.
+  - لا Firebase.
+  - لا CDN.
+  - لا مكتبات خارجية.
+  - الاتصال WebRTC DataChannel مباشر داخل نفس الشبكة المحلية.
+
+  ملاحظة:
+  كود WebRTC يكون طويلاً غالباً، لذلك النسخ واللصق أكثر ثباتاً من QR.
+  وضعت رسماً بصرياً بسيطاً للكود، لكنه ليس QR قياسياً.
+  لو تريد QR حقيقي أوفلاين، يجب تضمين مكتبة QR كاملة داخل الملف أو استخدام BarcodeDetector/مكتبة داخلية.
+*/
+
+let pc = null;
+let channel = null;
+
+function $(id){ return document.getElementById(id); }
+
+function show(id){
+  ['home','host','guest','answer','hostAnswer','chatScreen'].forEach(x => $(x).classList.add('hidden'));
+  $(id).classList.remove('hidden');
+}
+
+function makePC(){
+  pc = new RTCPeerConnection({ iceServers: [] });
+
+  pc.oniceconnectionstatechange = () => {
+    setStatus('حالة ICE: ' + pc.iceConnectionState);
+  };
+
+  pc.onconnectionstatechange = () => {
+    setStatus('حالة الاتصال: ' + pc.connectionState);
+  };
+
+  return pc;
+}
+
+function waitIceComplete(peer){
+  return new Promise(resolve => {
+    if(peer.iceGatheringState === 'complete') return resolve();
+    peer.onicegatheringstatechange = () => {
+      if(peer.iceGatheringState === 'complete') resolve();
+    };
+    setTimeout(resolve, 4000);
+  });
+}
+
+function pack(desc){
+  return btoa(unescape(encodeURIComponent(JSON.stringify(desc))));
+}
+
+function unpack(text){
+  return JSON.parse(decodeURIComponent(escape(atob(text.trim()))));
+}
+
+function setupChannel(ch){
+  channel = ch;
+
+  channel.onopen = () => {
+    show('chatScreen');
+    setStatus('متصل - يمكنك إرسال الرسائل الآن');
+  };
+
+  channel.onclose = () => setStatus('تم قطع الاتصال');
+
+  channel.onmessage = e => addMsg(e.data, false);
+}
+
+async function startHost(){
+  try{
+    makePC();
+    setupChannel(pc.createDataChannel('chat'));
+
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await waitIceComplete(pc);
+
+    const code = pack(pc.localDescription);
+    $('offerText').value = code;
+    drawVisualCode($('offerQr'), code);
+
+    show('host');
+  }catch(e){
+    alert('فشل إنشاء الربط: ' + e.message);
+  }
+}
+
+async function useManualOffer(){
+  const code = $('manualOffer').value.trim();
+  if(!code) return alert('الصق كود الربط أولاً');
+  await handleOfferCode(code);
+}
+
+async function handleOfferCode(code){
+  try{
+    const offer = unpack(code);
+
+    makePC();
+    pc.ondatachannel = e => setupChannel(e.channel);
+
+    await pc.setRemoteDescription(offer);
+
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    await waitIceComplete(pc);
+
+    const answerCode = pack(pc.localDescription);
+    $('answerText').value = answerCode;
+    drawVisualCode($('answerQr'), answerCode);
+
+    show('answer');
+  }catch(e){
+    alert('كود الربط غير صحيح: ' + e.message);
+  }
+}
+
+async function useManualAnswer(){
+  const code = $('manualAnswer').value.trim();
+  if(!code) return alert('الصق كود الجواب أولاً');
+
+  try{
+    const answer = unpack(code);
+    await pc.setRemoteDescription(answer);
+    show('chatScreen');
+    setStatus('تم إدخال الجواب، جاري الاتصال...');
+  }catch(e){
+    alert('كود الجواب غير صحيح: ' + e.message);
+  }
+}
+
+function sendMsg(){
+  const input = $('msgInput');
+  const text = input.value.trim();
+
+  if(!text) return;
+  if(!channel || channel.readyState !== 'open'){
+    return alert('الاتصال لم يكتمل بعد');
+  }
+
+  channel.send(text);
+  addMsg(text, true);
+  input.value = '';
+  input.focus();
+}
+
+function addMsg(text, isMe){
+  const d = document.createElement('div');
+  d.className = 'msg ' + (isMe ? 'me' : 'other');
+  d.innerHTML = escapeHtml(text) + '<span class="meta">' + new Date().toLocaleTimeString() + '</span>';
+  $('msgs').appendChild(d);
+  $('msgs').scrollTop = $('msgs').scrollHeight;
+}
+
+function setStatus(t){
+  $('status').textContent = t;
+}
+
+function escapeHtml(s){
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function copyText(id){
+  const el = $(id);
+  el.select();
+  el.setSelectionRange(0, 999999);
+  document.execCommand('copy');
+  alert('تم النسخ');
+}
+
+function resetAll(){
+  try{ channel && channel.close(); }catch(e){}
+  try{ pc && pc.close(); }catch(e){}
+  pc = null;
+  channel = null;
+  $('msgs').innerHTML = '';
+  $('msgInput').value = '';
+  show('home');
+}
+
+/*
+  هذا ليس QR قياسي، لكنه شكل بصري للكود.
+  استخدام QR قياسي أوفلاين يحتاج تضمين مكتبة QR كاملة داخل نفس الملف.
+*/
+function drawVisualCode(el, text){
+  let hash = 0;
+  for(let i=0;i<text.length;i++) hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0;
+
+  let size = 25;
+  let out = '';
+  for(let y=0;y<size;y++){
+    for(let x=0;x<size;x++){
+      let v = Math.abs(Math.sin((x+1)*12.9898 + (y+1)*78.233 + hash) * 43758.5453);
+      out += (v % 1 > 0.52) ? '██' : '  ';
+    }
+    out += '\\n';
+  }
+
+  el.innerHTML = '<div class="fakeqr">' + out + '</div>';
+}
+</script>
+</body>
+</html>
